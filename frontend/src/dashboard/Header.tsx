@@ -1,16 +1,34 @@
+import UpdateIcon from "@mui/icons-material/Update";
 import Breadcrumbs from "@mui/material/Breadcrumbs";
 import Chip from "@mui/material/Chip";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 
 type HeaderProps = {
   title: string;
   subtitle?: string;
   organization?: string;
+  /**
+   * StaticVersion only: ISO timestamp of the JSON snapshot this build was
+   * generated from. The live backend reports freshness per request instead.
+   */
+  dataAsOf?: string | null;
 };
 
-export function Header({ title, subtitle, organization }: HeaderProps) {
+function formatSnapshotTime(iso: string): string | null {
+  const when = new Date(iso);
+  if (Number.isNaN(when.getTime())) return null;
+  return when.toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
+export function Header({ title, subtitle, organization, dataAsOf }: HeaderProps) {
+  const snapshotLabel = dataAsOf ? formatSnapshotTime(dataAsOf) : null;
+
   return (
     <Stack spacing={1}>
       <Breadcrumbs aria-label="breadcrumb">
@@ -25,6 +43,16 @@ export function Header({ title, subtitle, organization }: HeaderProps) {
         </Typography>
         {organization && (
           <Chip label={organization} size="small" color="primary" variant="outlined" sx={{ fontWeight: 600 }} />
+        )}
+        {snapshotLabel && (
+          <Tooltip title="This dashboard is a static snapshot. It is rebuilt on a schedule, so figures are not live.">
+            <Chip
+              icon={<UpdateIcon />}
+              label={`Data as of ${snapshotLabel}`}
+              size="small"
+              variant="outlined"
+            />
+          </Tooltip>
         )}
       </Stack>
       {subtitle && (

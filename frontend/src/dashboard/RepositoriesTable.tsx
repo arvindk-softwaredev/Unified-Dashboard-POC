@@ -25,6 +25,7 @@ import Typography from "@mui/material/Typography";
 import { alpha, type Theme } from "@mui/material/styles";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Repository } from "../api/client";
+import { isStaticVersion } from "../api/staticVersion";
 import { RepositoryCardSkeleton } from "./DashboardLoading";
 import { RepositoryInsightPanel } from "./RepositoryInsightPanel";
 
@@ -614,15 +615,20 @@ export function RepositoriesTable({ repositories, loading = false }: Repositorie
                               )}
                             </Box>
                           ) : null}
-                          <Tooltip title="Refresh insights from GitHub (bypasses cache)">
-                            <IconButton
-                              size="small"
-                              aria-label="Refresh repository insights"
-                              onClick={e => handleRefresh(repo, e)}
-                            >
-                              <RefreshIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
+                          {/* StaticVersion serves a frozen snapshot, so there is
+                              nothing to refresh from — the header shows when it
+                              was built instead. */}
+                          {!isStaticVersion && (
+                            <Tooltip title="Refresh insights from GitHub (bypasses cache)">
+                              <IconButton
+                                size="small"
+                                aria-label="Refresh repository insights"
+                                onClick={e => handleRefresh(repo, e)}
+                              >
+                                <RefreshIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          )}
                         </Stack>
                       </Stack>
 

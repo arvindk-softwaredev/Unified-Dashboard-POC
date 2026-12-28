@@ -17,6 +17,7 @@ import { BarChart } from "@mui/x-charts/BarChart";
 import { PieChart } from "@mui/x-charts/PieChart";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { CategoryInsight, Issue, PullRequestItem, Repository } from "../api/client";
+import { isStaticVersion } from "../api/staticVersion";
 import { useAiMode } from "../theme/AiModeContext";
 import { useDelayedPending } from "../hooks/useDelayedPending";
 import { useRepoInsightsQuery } from "../query/insightsQuery";
@@ -131,6 +132,14 @@ const ALL_COMPLEXITY_LEVELS: ComplexityLevel[] = ["beginner", "intermediate", "a
 
 export function RepositoryInsightPanel({ repo, refreshTrigger, onClose }: RepositoryInsightPanelProps) {
   const { aiMode } = useAiMode();
+
+  // The StaticVersion snapshot is built without Gemini enrichment, so issues
+  // carry no `complexity`. AI Mode stays available as a visual theme there, but
+  // the complexity filters would only ever return empty lists — hide them, and
+  // keep AI Mode out of the query key so toggling it does not refetch the same
+  // file.
+  const aiInsightsAvailable = aiMode && !isStaticVersion;
+
   const parts = repo.full_name.split("/");
   const owner = parts[0] ?? "";
   const name = parts[1] ?? "";
@@ -139,7 +148,7 @@ export function RepositoryInsightPanel({ repo, refreshTrigger, onClose }: Reposi
     owner,
     name,
     refreshTrigger,
-    aiMode,
+    aiInsightsAvailable,
     Boolean(owner && name),
   );
 
@@ -168,7 +177,7 @@ export function RepositoryInsightPanel({ repo, refreshTrigger, onClose }: Reposi
     }
   }, [insightsQuery.data?.selectedKey]);
 
-  const effectiveComplexityFilter = aiMode ? complexityFilter : null;
+  const effectiveComplexityFilter = aiInsightsAvailable ? complexityFilter : null;
 
   const defaultCategoryKey = (list: CategoryInsight[]) =>
     list.find(c => c.total > 0)?.key ?? list[0]?.key ?? "good_first_issues";
@@ -463,7 +472,7 @@ export function RepositoryInsightPanel({ repo, refreshTrigger, onClose }: Reposi
               <Typography variant="subtitle2">
                 {selected.label} ({effectiveComplexityFilter ? filteredIssues.length : filteredSelected.total})
               </Typography>
-              {aiMode && hasIssueCategory && (
+              {aiInsightsAvailable && hasIssueCategory && (
                 <>
                   <Chip
                     label="All"

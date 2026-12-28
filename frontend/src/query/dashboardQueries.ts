@@ -1,8 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { fetchRepositories, fetchTrackingTrends } from "../api/client";
+import { fetchRepositories, fetchStaticVersionMeta, fetchTrackingTrends } from "../api/client";
+import { isStaticVersion } from "../api/staticVersion";
 import { queryKeys } from "./keys";
 import { queryClient } from "./queryClient";
+
+/**
+ * StaticVersion only: reads api/meta.json so the header can show how old the
+ * snapshot is. Disabled against the live backend, which has no /api/meta route.
+ */
+export function useStaticVersionMetaQuery() {
+  return useQuery({
+    queryKey: queryKeys.staticVersionMeta(),
+    queryFn: fetchStaticVersionMeta,
+    enabled: isStaticVersion,
+    staleTime: Infinity,
+    retry: false,
+  });
+}
 
 /** Fetches org repositories — updates UI as soon as this query settles. */
 export function useRepositoriesQuery() {

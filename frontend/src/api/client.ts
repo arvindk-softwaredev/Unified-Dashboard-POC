@@ -1,3 +1,5 @@
+import { isStaticVersion, staticVersionURL, type StaticVersionMeta } from "./staticVersion";
+
 export interface Repository {
   id: number;
   name: string;
@@ -147,19 +149,41 @@ function withParams(path: string, options?: FetchOptions) {
   return `${path}${sep}${params.join("&")}`;
 }
 
+function resolveURL(path: string, options?: FetchOptions) {
+  // StaticVersion: there is no server to honour ?refresh or ?ai_mode, just one
+  // frozen file per route, so the options are dropped here by design.
+  if (isStaticVersion) return staticVersionURL(path);
+  return withParams(path, options);
+}
+
 async function getJSON<T>(path: string, options?: FetchOptions): Promise<FetchResult<T>> {
-  const res = await fetch(withParams(path, options));
+  const res = await fetch(resolveURL(path, options));
   const contentType = res.headers.get("content-type") ?? "";
   const body = await res.text();
+  // Static files carry no X-Cache header, so the StaticVersion never reports a
+  // cache hit; it shows the snapshot timestamp from api/meta.json instead.
   const fromCache = res.headers.get("X-Cache") === "HIT";
 
   if (!res.ok) {
+    if (isStaticVersion) {
+      throw new Error(`No dashboard data for this view (${res.status}). The static snapshot may be incomplete.`);
+    }
     throw new Error(body || `Request failed: ${res.status}`);
   }
   if (!contentType.includes("application/json")) {
-    throw new Error("API returned non-JSON. Is the Go backend running on port 8081?");
+    throw new Error(
+      isStaticVersion
+        ? "Dashboard data file is missing or not JSON. The static snapshot may be out of date."
+        : "API returned non-JSON. Is the Go backend running on port 8081?",
+    );
   }
   return { data: JSON.parse(body) as T, fromCache };
+}
+
+/** StaticVersion only: when the JSON snapshot was generated. */
+export async function fetchStaticVersionMeta() {
+  const { data } = await getJSON<StaticVersionMeta>("/api/meta");
+  return data;
 }
 
 export async function fetchRepositories(options?: FetchOptions) {

@@ -1,0 +1,100 @@
+# Publishes the StaticVersion of the dashboard to GitHub Pages: a Bun build of
+# the React app plus a tree of pre-generated JSON files that stands in for the
+# Go API (backend/cmd/snapshot). No backend runs at serving time.
+#
+# One-time setup: Settings → Pages → Source = "GitHub Actions".
+# Recommended: add a DASHBOARD_GITHUB_TOKEN secret (a PAT with public_repo).
+# The built-in GITHUB_TOKEN works but has a lower rate limit than a PAT, and a
+# full snapshot makes several hundred GitHub API calls.
+name: Deploy StaticVersion to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - "backend/**"
+      - ".github/workflows/deploy-pages.yml"
+  # Rebuild the data snapshot on a schedule — the published JSON is only as
+  # fresh as the last run.
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Let a running deploy finish rather than cancelling it half-published.
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Resolve Pages base path
+        id: base
+        # Project sites are served from /<repo>/; user and org sites from /.
+        run: |
+          if [ "${{ github.event.repository.name }}" = "${{ github.repository_owner }}.github.io" ]; then
+            echo "path=" >> "$GITHUB_OUTPUT"
+          else
+            echo "path=/${{ github.event.repository.name }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Build first: bun writes into dist/, and the snapshot then fills dist/api.
+      - name: Build frontend (StaticVersion)
+        working-directory: frontend
+        env:
+          BUN_PUBLIC_STATIC_VERSION: "true"
+          BUN_PUBLIC_STATIC_VERSION_BASE: ${{ steps.base.outputs.path }}
+        run: |
+          bun install --frozen-lockfile
+          bun run build:static
+
+      # GEMINI_API_KEY is deliberately not passed: the StaticVersion ships
+      # without AI issue-complexity insights.
+      - name: Generate API snapshot
+        working-directory: backend
+        env:
+          GITHUB_TOKEN: ${{ secrets.DASHBOARD_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
+          # Repository variables may not be named GITHUB_*, hence the prefix.
+          GITHUB_ORG: ${{ vars.DASHBOARD_GITHUB_ORG || 'tektoncd' }}
+        run: go run ./cmd/snapshot -out ../frontend/dist -delay 150ms
+
+      - name: Finalize site
+        run: |
+          # Pages serves the artifact as-is, but .nojekyll keeps any future
+          # underscore-prefixed asset from being dropped.
+          touch frontend/dist/.nojekyll
+          echo "--- site contents ---"
+          du -sh frontend/dist frontend/dist/api
+          find frontend/dist -name '*.json' | wc -l
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

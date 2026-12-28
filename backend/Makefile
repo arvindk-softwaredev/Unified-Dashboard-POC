@@ -1,4 +1,4 @@
-.PHONY: run build tidy test setup
+.PHONY: run build tidy test setup snapshot
 
 # Load backend/.env for make targets (token, port, etc.)
 ifneq (,$(wildcard .env))
@@ -15,6 +15,11 @@ run: setup
 
 build:
 	go build -o bin/server ./cmd/server
+
+# Render the API into static JSON for the StaticVersion (GitHub Pages) build.
+# LIMIT=3 snapshots only the first few repositories for a quick local check.
+snapshot: setup
+	go run ./cmd/snapshot -out ../frontend/dist $(if $(LIMIT),-limit $(LIMIT))
 
 tidy:
 	go mod tidy

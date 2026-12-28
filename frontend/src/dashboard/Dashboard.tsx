@@ -3,6 +3,7 @@ import Box from "@mui/material/Box";
 import {
   useRefetchTrackingTrendsAfterRepos,
   useRepositoriesQuery,
+  useStaticVersionMetaQuery,
   useTrackingTrendsQuery,
 } from "../query/dashboardQueries";
 import { buildTrendsFromRepos, mergeTrendPoints } from "./buildTrendsFromRepos";
@@ -15,6 +16,7 @@ export function Dashboard() {
 
   const reposQuery = useRepositoriesQuery();
   const trendsQuery = useTrackingTrendsQuery();
+  const staticVersionMetaQuery = useStaticVersionMetaQuery();
 
   const repositories = reposQuery.data?.repositories ?? [];
   const org = reposQuery.data?.organization ?? "tektoncd";
@@ -60,6 +62,7 @@ export function Dashboard() {
             title="Repositories"
             organization={org}
             subtitle="Browse tektoncd projects, then expand a row for workload charts and tracked issues."
+            dataAsOf={staticVersionMetaQuery.data?.generated_at ?? null}
           />
           {reposError && <Alert severity="error">{reposError}</Alert>}
         </Box>

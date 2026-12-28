@@ -65,10 +65,59 @@ docker compose -f deploy/docker-compose.yml up --build
 
 App: [http://localhost:8080](http://localhost:8080)
 
+## StaticVersion (GitHub Pages)
+
+The dashboard can also be published as a **StaticVersion**: the same React app, but
+with no Go backend at serving time. At build time `backend/cmd/snapshot` replays
+every read-only API route against the real router and writes each response to a
+JSON file, which the frontend reads instead of calling the API.
+
+```
+GET /api/repositories                          ->  api/repositories.json
+GET /api/tracking/trends                       ->  api/tracking/trends.json
+GET /api/repositories/{owner}/{name}/insights  ->  api/repositories/{owner}/{name}/insights.json
+                                                   api/meta.json  (snapshot timestamp)
+```
+
+Deployed automatically by
+[`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) on
+every push to `main` and every 6 hours. One-time setup: **Settings → Pages →
+Source = "GitHub Actions"**, and ideally add a `DASHBOARD_GITHUB_TOKEN` secret
+(a PAT with `public_repo`) — the built-in `GITHUB_TOKEN` works but has a lower
+rate limit, and a full snapshot makes several hundred GitHub API calls.
+
+**What differs from the live version**
+
+- Data is only as fresh as the last build. The header shows a **"Data as of …"**
+  timestamp instead of the per-request cache indicator, and the per-repository
+  **Refresh** button is hidden — there is nothing to refresh against.
+- **AI insights are not included.** No `GEMINI_API_KEY` is used, so issues carry
+  no complexity rating and the complexity filters are hidden. The AI Mode toggle
+  remains as a visual theme.
+- Dependabot alert counts read `0` unless the token has `security_events` access
+  on each repository.
+
+Build it locally:
+
+```bash
+cd frontend
+BUN_PUBLIC_STATIC_VERSION=true BUN_PUBLIC_STATIC_VERSION_BASE=/Unified-Dashboard-POC bun run build:static
+
+cd ../backend
+make snapshot LIMIT=3     # omit LIMIT for all repositories; needs GITHUB_TOKEN
+```
+
+Both write into `frontend/dist/`. Build the frontend first — the snapshot fills
+`dist/api/` afterwards. Serve `dist/` under the same base path you built with
+(`/Unified-Dashboard-POC/`), or build with `BUN_PUBLIC_STATIC_VERSION_BASE=`
+empty to serve it from a domain root.
+
 ## Project layout
 
 ```
 backend/          Go API (GitHub client, cache, tracking)
+  cmd/server/     Live HTTP API
+  cmd/snapshot/   Renders the API to static JSON for the StaticVersion
 frontend/         React + MUI UI (Bun dev server)
 deploy/           Docker Compose (local), OpenShift manifests, GitHub Actions deploy
 ```
