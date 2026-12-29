@@ -134,10 +134,9 @@ export function RepositoryInsightPanel({ repo, refreshTrigger, onClose }: Reposi
   const { aiMode } = useAiMode();
 
   // The StaticVersion snapshot is built without Gemini enrichment, so issues
-  // carry no `complexity`. AI Mode stays available as a visual theme there, but
-  // the complexity filters would only ever return empty lists — hide them, and
-  // keep AI Mode out of the query key so toggling it does not refetch the same
-  // file.
+  // carry no `complexity` and the complexity filters would only ever return
+  // empty lists. AI Mode is already forced off there (its toggle is hidden);
+  // this keeps the panel correct regardless of how it is reached.
   const aiInsightsAvailable = aiMode && !isStaticVersion;
 
   const parts = repo.full_name.split("/");

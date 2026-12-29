@@ -92,8 +92,8 @@ rate limit, and a full snapshot makes several hundred GitHub API calls.
   timestamp instead of the per-request cache indicator, and the per-repository
   **Refresh** button is hidden — there is nothing to refresh against.
 - **AI insights are not included.** No `GEMINI_API_KEY` is used, so issues carry
-  no complexity rating and the complexity filters are hidden. The AI Mode toggle
-  remains as a visual theme.
+  no complexity rating. The **AI Mode** toggle is hidden entirely and AI Mode is
+  forced off, along with the complexity filters it drives.
 - Dependabot alert counts read `0` unless the token has `security_events` access
   on each repository.
 

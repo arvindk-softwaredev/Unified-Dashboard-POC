@@ -6,6 +6,7 @@ import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import { alpha, keyframes } from "@mui/material/styles";
 import type { ReactNode } from "react";
+import { isStaticVersion } from "../api/staticVersion";
 import { useTypewriter } from "../hooks/useTypewriter";
 import { AiModeToggle } from "./AiModeToggle";
 import { ThemeToggle } from "./ThemeToggle";
@@ -36,7 +37,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             </Box>
           </Typography>
           <ThemeToggle />
-          <AiModeToggle />
+          {!isStaticVersion && <AiModeToggle />}
         </Toolbar>
       </AppBar>
       <Box

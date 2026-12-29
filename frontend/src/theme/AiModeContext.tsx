@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { isStaticVersion } from "../api/staticVersion";
 import { AiModeGradientOverlay } from "./AiModeGradientOverlay";
 
 type AiModeContextValue = {
@@ -23,7 +24,12 @@ export function useAiMode() {
 }
 
 export function AiModeProvider({ children }: { children: ReactNode }) {
-  const [aiMode, setAiMode] = useState(() => localStorage.getItem("aiMode") === "true");
+  // The StaticVersion hides the AI Mode toggle, so AI Mode must stay off there.
+  // Reading the stored preference anyway would strand anyone who had switched
+  // it on earlier: the gradient would persist with no button left to undo it.
+  const [aiMode, setAiMode] = useState(
+    () => !isStaticVersion && localStorage.getItem("aiMode") === "true",
+  );
 
   const toggleAiMode = useCallback(() => {
     setAiMode(prev => {
